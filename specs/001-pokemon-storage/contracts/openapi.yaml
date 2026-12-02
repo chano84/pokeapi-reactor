@@ -1,0 +1,466 @@
+openapi: 3.0.3
+info:
+  title: Trainer Service - Baúl de Pokémon y Equipo Activo
+  version: 1.0.0
+  description: |
+    Gestión de los Pokémon individuales de un entrenador: captura, detalle, equipo activo,
+    baúl, traslados y evolución. Los errores siguen RFC 9457 (Problem Details).
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: Trainers
+  - name: Pokemon
+  - name: Storage
+  - name: Evolution
+
+paths:
+  /trainers:
+    post:
+      tags: [Trainers]
+      operationId: createTrainer
+      summary: Dar de alta un entrenador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateTrainerRequest' }
+      responses:
+        '201':
+          description: Entrenador creado
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trainer' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /trainers/{trainerId}:
+    parameters:
+      - $ref: '#/components/parameters/TrainerId'
+    get:
+      tags: [Trainers]
+      operationId: getTrainer
+      summary: Consultar un entrenador y la ocupación de su equipo y baúl
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Trainer' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trainers/{trainerId}/pokemon:
+    parameters:
+      - $ref: '#/components/parameters/TrainerId'
+    post:
+      tags: [Pokemon]
+      operationId: capturePokemon
+      summary: Capturar o crear un ejemplar
+      description: |
+        Valida el ejemplar contra su especie en PokéAPI y lo ubica en el primer slot libre del
+        equipo; si el equipo está lleno, en el baúl.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CapturePokemonRequest' }
+      responses:
+        '201':
+          description: Ejemplar creado; `placement` indica dónde quedó
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PokemonDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /trainers/{trainerId}/pokemon/{pokemonId}:
+    parameters:
+      - $ref: '#/components/parameters/TrainerId'
+      - $ref: '#/components/parameters/PokemonId'
+    get:
+      tags: [Pokemon]
+      operationId: getPokemon
+      summary: Detalle técnico, genético y de origen de un ejemplar
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PokemonDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trainers/{trainerId}/team:
+    parameters:
+      - $ref: '#/components/parameters/TrainerId'
+    get:
+      tags: [Storage]
+      operationId: getActiveTeam
+      summary: Equipo activo combinado con los datos de cada especie
+      responses:
+        '200':
+          description: Ejemplares del equipo ordenados por slot (0 a 6)
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 6
+                items: { $ref: '#/components/schemas/TeamMember' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+  /trainers/{trainerId}/box:
+    parameters:
+      - $ref: '#/components/parameters/TrainerId'
+    get:
+      tags: [Storage]
+      operationId: getBox
+      summary: Ejemplares del baúl, paginados y ordenados por slot
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 30, default: 10 }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoxPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /trainers/{trainerId}/pokemon/{pokemonId}/transfer:
+    parameters:
+      - $ref: '#/components/parameters/TrainerId'
+      - $ref: '#/components/parameters/PokemonId'
+    post:
+      tags: [Storage]
+      operationId: transferPokemon
+      summary: Trasladar un ejemplar entre el equipo activo y el baúl
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransferRequest' }
+      responses:
+        '200':
+          description: Traslado realizado; devuelve la nueva ubicación
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Placement' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /trainers/{trainerId}/pokemon/{pokemonId}/evolution:
+    parameters:
+      - $ref: '#/components/parameters/TrainerId'
+      - $ref: '#/components/parameters/PokemonId'
+    post:
+      tags: [Evolution]
+      operationId: evolvePokemon
+      summary: Evolucionar un ejemplar del equipo activo
+      description: |
+        Verifica que la especie destino sea una evolución directa. Conserva identidad, genética,
+        movimientos, objeto, datos de origen y slot; reemplaza la habilidad.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EvolveRequest' }
+      responses:
+        '200':
+          description: Ejemplar evolucionado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PokemonDetail' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+
+components:
+  parameters:
+    TrainerId:
+      name: trainerId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    PokemonId:
+      name: pokemonId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  headers:
+    Location:
+      description: URI del recurso creado
+      schema: { type: string, format: uri }
+
+  responses:
+    BadRequest:
+      description: Payload mal formado o con valores fuera de rango
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://pokeapi-reactor/problems/invalid-input
+            title: Datos inválidos
+            status: 400
+            detail: La suma de EVs es 511 y el máximo es 510
+            errors:
+              - field: effortValues
+                message: la suma no puede superar 510
+    NotFound:
+      description: El entrenador o el ejemplar no existen (o el ejemplar es de otro entrenador)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Sin espacio, ya está en destino, no está en el equipo o conflicto de concurrencia
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://pokeapi-reactor/problems/storage-full
+            title: Sin espacio
+            status: 409
+            detail: El equipo activo está lleno (6/6)
+    UnprocessableEntity:
+      description: El ejemplar no es coherente con su especie o la evolución no es válida
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://pokeapi-reactor/problems/ability-not-allowed
+            title: Habilidad no permitida
+            status: 422
+            detail: pikachu no puede tener la habilidad 'levitate'
+    ServiceUnavailable:
+      description: PokéAPI no está disponible
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    CreateTrainerRequest:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 50, example: Ash }
+
+    Trainer:
+      type: object
+      required: [id, name, team, box]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        team: { $ref: '#/components/schemas/Occupancy' }
+        box: { $ref: '#/components/schemas/Occupancy' }
+
+    Occupancy:
+      type: object
+      required: [used, capacity]
+      properties:
+        used: { type: integer, minimum: 0 }
+        capacity: { type: integer, minimum: 1 }
+
+    Stats:
+      type: object
+      required: [hp, attack, defense, specialAttack, specialDefense, speed]
+      properties:
+        hp: { type: integer }
+        attack: { type: integer }
+        defense: { type: integer }
+        specialAttack: { type: integer }
+        specialDefense: { type: integer }
+        speed: { type: integer }
+
+    IndividualValues:
+      description: Genética, 0–31 por estadística
+      type: object
+      required: [hp, attack, defense, specialAttack, specialDefense, speed]
+      properties:
+        hp: { type: integer, minimum: 0, maximum: 31 }
+        attack: { type: integer, minimum: 0, maximum: 31 }
+        defense: { type: integer, minimum: 0, maximum: 31 }
+        specialAttack: { type: integer, minimum: 0, maximum: 31 }
+        specialDefense: { type: integer, minimum: 0, maximum: 31 }
+        speed: { type: integer, minimum: 0, maximum: 31 }
+
+    EffortValues:
+      description: 0–252 por estadística; la suma total no puede superar 510 (validado en el dominio)
+      type: object
+      required: [hp, attack, defense, specialAttack, specialDefense, speed]
+      properties:
+        hp: { type: integer, minimum: 0, maximum: 252 }
+        attack: { type: integer, minimum: 0, maximum: 252 }
+        defense: { type: integer, minimum: 0, maximum: 252 }
+        specialAttack: { type: integer, minimum: 0, maximum: 252 }
+        specialDefense: { type: integer, minimum: 0, maximum: 252 }
+        speed: { type: integer, minimum: 0, maximum: 252 }
+
+    Nature:
+      type: string
+      enum: [HARDY, LONELY, BRAVE, ADAMANT, NAUGHTY, BOLD, DOCILE, RELAXED, IMPISH, LAX,
+             TIMID, HASTY, SERIOUS, JOLLY, NAIVE, MODEST, MILD, QUIET, BASHFUL, RASH,
+             CALM, GENTLE, SASSY, CAREFUL, QUIRKY]
+
+    Gender:
+      type: string
+      enum: [MALE, FEMALE, GENDERLESS]
+
+    Location:
+      type: string
+      enum: [TEAM, BOX]
+
+    Placement:
+      type: object
+      required: [location, slot]
+      properties:
+        location: { $ref: '#/components/schemas/Location' }
+        slot: { type: integer, minimum: 1, example: 3 }
+
+    CaptureData:
+      type: object
+      required: [pokeball, caughtAt, metLevel, metLocation]
+      properties:
+        originalTrainerId:
+          description: >
+            Entrenador que capturó al Pokémon por primera vez. Si se omite, es el entrenador que
+            captura (el de la ruta). Se informa solo cuando difiere, por ejemplo al registrar un
+            Pokémon recibido por intercambio; puede ser un entrenador no registrado en este
+            servicio. En las respuestas siempre viene resuelto.
+          type: string
+          format: uuid
+        pokeball: { type: string, example: ultra-ball }
+        caughtAt: { type: string, format: date-time }
+        metLevel: { type: integer, minimum: 1, maximum: 100 }
+        metLocation: { type: string, maxLength: 100, example: viridian-forest }
+
+    CapturePokemonRequest:
+      type: object
+      required: [species, individualValues, effortValues, nature, ability, gender, shiny, moves, capture]
+      properties:
+        species: { type: string, example: pikachu }
+        individualValues: { $ref: '#/components/schemas/IndividualValues' }
+        effortValues: { $ref: '#/components/schemas/EffortValues' }
+        nature: { $ref: '#/components/schemas/Nature' }
+        ability: { type: string, example: static }
+        gender: { $ref: '#/components/schemas/Gender' }
+        shiny: { type: boolean }
+        moves:
+          description: 1 a 4 movimientos distintos (los repetidos se rechazan con 400)
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { type: string }
+          example: [thunderbolt, quick-attack, iron-tail, thunder-wave]
+        heldItem: { type: string, nullable: true, example: light-ball }
+        capture: { $ref: '#/components/schemas/CaptureData' }
+
+    Ability:
+      type: object
+      required: [name, slot, hidden]
+      properties:
+        name: { type: string }
+        slot: { type: integer }
+        hidden: { type: boolean }
+
+    PokemonDetail:
+      type: object
+      required: [id, trainerId, species, placement, individualValues, effortValues, nature, ability, gender, shiny,
+                 moves, capture]
+      properties:
+        id: { type: string, format: uuid }
+        trainerId: { type: string, format: uuid }
+        species:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+        placement: { $ref: '#/components/schemas/Placement' }
+        individualValues: { $ref: '#/components/schemas/IndividualValues' }
+        effortValues: { $ref: '#/components/schemas/EffortValues' }
+        nature: { $ref: '#/components/schemas/Nature' }
+        ability: { $ref: '#/components/schemas/Ability' }
+        gender: { $ref: '#/components/schemas/Gender' }
+        shiny: { type: boolean }
+        moves:
+          type: array
+          items: { type: string }
+        heldItem: { type: string, nullable: true }
+        capture: { $ref: '#/components/schemas/CaptureData' }
+
+    SpeciesSummary:
+      description: Atributos estáticos de la especie provenientes de PokéAPI
+      type: object
+      required: [id, name, types, baseStats, sprite]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        types:
+          type: array
+          items: { type: string }
+          example: [electric]
+        baseStats: { $ref: '#/components/schemas/Stats' }
+        sprite: { type: string, format: uri }
+
+    TeamMember:
+      description: Vista compuesta - ejemplar almacenado + datos de su especie
+      type: object
+      required: [pokemon, species]
+      properties:
+        pokemon: { $ref: '#/components/schemas/PokemonDetail' }
+        species: { $ref: '#/components/schemas/SpeciesSummary' }
+
+    BoxPage:
+      type: object
+      required: [items, page, size, totalItems, capacity]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PokemonDetail' }
+        page: { type: integer }
+        size: { type: integer }
+        totalItems: { type: integer }
+        capacity: { type: integer }
+
+    TransferRequest:
+      type: object
+      required: [destination]
+      properties:
+        destination: { $ref: '#/components/schemas/Location' }
+
+    EvolveRequest:
+      type: object
+      required: [targetSpecies]
+      properties:
+        targetSpecies: { type: string, example: raichu }
+
+    Problem:
+      description: RFC 9457 Problem Details
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string, format: uri }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }

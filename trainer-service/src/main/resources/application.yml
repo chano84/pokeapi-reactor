@@ -1,0 +1,43 @@
+spring:
+  application:
+    name: trainer-service
+
+  # Runtime: acceso reactivo
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:trainer}
+    username: ${DB_USER:trainer}
+    password: ${DB_PASSWORD:trainer}
+
+  # Migraciones por JDBC al arrancar (research R5). Con R2DBC en el classpath Boot no crea un
+  # DataSource, así que spring.datasource.* no tendría efecto: Flyway recibe su propia conexión.
+  flyway:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:trainer}
+    user: ${DB_USER:trainer}
+    password: ${DB_PASSWORD:trainer}
+    locations: classpath:db/migration
+
+  # Errores del framework (ruta inexistente, 405, etc.) también como Problem Details
+  webflux:
+    problemdetails:
+      enabled: true
+
+# Swagger UI sobre el contrato (copiado a static/ en el build), no sobre la spec que springdoc
+# infiere del código: las interfaces se generan sin anotaciones de documentación. api-docs queda
+# habilitado porque de él depende el endpoint de configuración de la UI.
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    url: /openapi.yaml
+
+# Cliente de PokéAPI (librería pokeapi-client)
+skaro:
+  pokeapi:
+    base-uri: ${POKEAPI_BASE_URI:https://pokeapi.co/api/v2/}
+
+trainer:
+  storage:
+    team-capacity: 6
+    box-capacity: 30
+  pokeapi:
+    timeout: 3s
+    cache-ttl: 24h

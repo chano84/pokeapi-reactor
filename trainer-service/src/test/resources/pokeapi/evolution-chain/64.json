@@ -1,0 +1,23 @@
+{
+ "id": 64,
+ "baby_trigger_item": null,
+ "chain": {
+  "is_baby": false,
+  "species": {
+   "name": "magikarp",
+   "url": "https://pokeapi.co/api/v2/pokemon-species/129/"
+  },
+  "evolution_details": [],
+  "evolves_to": [
+   {
+    "is_baby": false,
+    "species": {
+     "name": "gyarados",
+     "url": "https://pokeapi.co/api/v2/pokemon-species/130/"
+    },
+    "evolution_details": [],
+    "evolves_to": []
+   }
+  ]
+ }
+}

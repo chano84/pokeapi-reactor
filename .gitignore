@@ -31,3 +31,8 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### OS / misc ###
+.DS_Store
+*.log
+.env*

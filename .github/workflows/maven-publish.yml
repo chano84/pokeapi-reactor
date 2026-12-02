@@ -4,17 +4,19 @@ on:
     types: [created]
 jobs:
   publish:
-    runs-on: ubuntu-latest 
-    permissions: 
+    runs-on: ubuntu-latest
+    permissions:
       contents: read
-      packages: write 
+      packages: write
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-java@v2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          java-version: '11'
-          distribution: 'adopt'
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+      # Publica el pom padre y pokeapi-client; trainer-service tiene maven.deploy.skip
       - name: Publish package
-        run: mvn clean --batch-mode test deploy
+        run: ./mvnw clean --batch-mode deploy
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

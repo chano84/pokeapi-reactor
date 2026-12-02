@@ -1,0 +1,33 @@
+{
+ "id": 34,
+ "baby_trigger_item": null,
+ "chain": {
+  "is_baby": false,
+  "species": {
+   "name": "magnemite",
+   "url": "https://pokeapi.co/api/v2/pokemon-species/81/"
+  },
+  "evolution_details": [],
+  "evolves_to": [
+   {
+    "is_baby": false,
+    "species": {
+     "name": "magneton",
+     "url": "https://pokeapi.co/api/v2/pokemon-species/82/"
+    },
+    "evolution_details": [],
+    "evolves_to": [
+     {
+      "is_baby": false,
+      "species": {
+       "name": "magnezone",
+       "url": "https://pokeapi.co/api/v2/pokemon-species/462/"
+      },
+      "evolution_details": [],
+      "evolves_to": []
+     }
+    ]
+   }
+  ]
+ }
+}
